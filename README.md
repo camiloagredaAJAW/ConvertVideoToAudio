@@ -62,15 +62,35 @@ curl -X POST http://localhost:3000/convert \
 
 ```json
 {
+  "outputId": "9f2ed50c-a6b0-482f-9dd5-a474fd51dd4c",
   "chunks": [
     {
-      "path": "outputs/uuid_part0.mp3",
+      "path": "outputs/9f2ed50c-a6b0-482f-9dd5-a474fd51dd4c_part0.mp3",
       "sizeMB": 9.5
-    },
-    {
-      "path": "outputs/uuid_part1.mp3",
-      "sizeMB": 9.2
     }
+  ]
+}
+```
+
+#### DELETE `/remove/:outputId`
+
+Removes all files associated with a specific `outputId`, including the original video in `uploads/` and all generated MP3 files in `outputs/`.
+
+**Example using `curl`:**
+
+```bash
+curl -X DELETE http://localhost:3000/remove/9f2ed50c-a6b0-482f-9dd5-a474fd51dd4c
+```
+
+**Response:**
+
+```json
+{
+  "message": "All files associated with 9f2ed50c-a6b0-482f-9dd5-a474fd51dd4c have been removed.",
+  "removedFiles": [
+    "9f2ed50c-a6b0-482f-9dd5-a474fd51dd4c.mp4",
+    "9f2ed50c-a6b0-482f-9dd5-a474fd51dd4c.mp3",
+    "9f2ed50c-a6b0-482f-9dd5-a474fd51dd4c_part0.mp3"
   ]
 }
 ```

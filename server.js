@@ -2,11 +2,13 @@ const express = require("express");
 const multer = require("multer");
 const ffmpeg = require("fluent-ffmpeg");
 const ffmpegPath = require("ffmpeg-static");
+const ffprobePath = require("ffprobe-static").path;
 const fs = require("fs-extra");
 const { v4: uuidv4 } = require("uuid");
 const path = require("path");
 
 ffmpeg.setFfmpegPath(ffmpegPath);
+ffmpeg.setFfprobePath(ffprobePath);
 
 const app = express();
 const upload = multer({ dest: "uploads/" });
@@ -23,11 +25,17 @@ app.post("/convert", upload.single("file"), async (req, res) => {
     const bitrateKbps = parseInt(req.body.bitrateKbps || "128");
 
     const outputId = uuidv4();
+    const inputExt = path.extname(req.file.originalname);
+    const renamedInputPath = path.join("uploads", `${outputId}${inputExt}`);
+
+    // 🔥 Renombrar el archivo subido con el outputId
+    await fs.move(inputPath, renamedInputPath);
+
     const tempAudio = path.join(OUTPUT_DIR, `${outputId}.mp3`);
 
     // 🎯 1. Convertir a MP3
     await new Promise((resolve, reject) => {
-      ffmpeg(inputPath)
+      ffmpeg(renamedInputPath)
         .audioCodec("libmp3lame")
         .audioBitrate(bitrateKbps)
         .audioChannels(1)
@@ -96,10 +104,40 @@ app.post("/convert", upload.single("file"), async (req, res) => {
       index++;
     }
 
-    // 🧹 limpiar input
-    await fs.remove(inputPath);
+    res.json({ 
+      outputId,
+      chunks 
+    });
 
-    res.json({ chunks });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete("/remove/:outputId", async (req, res) => {
+  try {
+    const { outputId } = req.params;
+
+    // 1. Eliminar archivo original en uploads (puede tener cualquier extensión)
+    const uploadFiles = await fs.readdir("uploads");
+    const originalFile = uploadFiles.find(f => f.startsWith(outputId));
+    if (originalFile) {
+      await fs.remove(path.join("uploads", originalFile));
+    }
+
+    // 2. Eliminar archivos en outputs (el mp3 completo y los chunks)
+    const outputFiles = await fs.readdir(OUTPUT_DIR);
+    const filesToDelete = outputFiles.filter(f => f.startsWith(outputId));
+    
+    for (const file of filesToDelete) {
+      await fs.remove(path.join(OUTPUT_DIR, file));
+    }
+
+    res.json({ 
+      message: `All files associated with ${outputId} have been removed.`,
+      removedFiles: [originalFile, ...filesToDelete].filter(Boolean)
+    });
 
   } catch (err) {
     console.error(err);
