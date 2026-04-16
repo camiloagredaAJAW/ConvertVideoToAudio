@@ -52,6 +52,7 @@ app.post("/convert", upload.single("file"), async (req, res) => {
     // 🎯 3. Si no supera límite → devolver directo
     if (totalSizeMB <= maxSizeMB) {
       return res.json({
+        outputId,
         chunks: [
           {
             path: tempAudio,
